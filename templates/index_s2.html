@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DNI Scraper - dniperu.com</title>
+    <style>
+        /* Mismos estilos que tu proyecto anterior */
+        :root {
+            --bg: #F5F4F0;
+            --surface: #FAFAF8;
+            --border: #E2E0D8;
+            --text: #1A1A18;
+            --muted: #8A8880;
+            --accent: #1A1A18;
+            --ok: #2D7A4F;
+            --warn: #B85C00;
+            --err: #9E2B2B;
+            --radius: 10px;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 48px 20px;
+        }
+        
+        .container { max-width: 1100px; margin: 0 auto; }
+        
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+        }
+        
+        h1 { font-size: 1.5rem; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        .subtitle { color: var(--muted); font-size: 0.85rem; margin-top: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+        
+        .badge {
+            display: inline-block;
+            background: #E8F0FE;
+            color: #1A5BBF;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            margin-left: 10px;
+        }
+        
+        /* Steps */
+        .steps { display: flex; align-items: center; margin: 24px 0 20px; }
+        .step { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.8rem; }
+        .step.active { color: var(--text); font-weight: 500; }
+        .step.done { color: var(--ok); }
+        .step-num {
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            background: #E8E8E4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .step.active .step-num { background: var(--text); color: white; }
+        .step.done .step-num { background: var(--ok); color: white; }
+        .step-connector { width: 40px; height: 1px; background: var(--border); margin: 0 12px; }
+        
+        /* Upload */
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 48px 32px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .upload-zone:hover { border-color: var(--text); background: rgba(0,0,0,0.02); }
+        .upload-zone.drag-over { border-color: var(--ok); background: #E8F5EE; }
+        .upload-icon { font-size: 48px; margin-bottom: 16px; }
+        .upload-label { font-weight: 500; margin-bottom: 8px; }
+        .upload-hint { font-size: 0.8rem; color: var(--muted); }
+        
+        .file-info {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg);
+            border-radius: var(--radius);
+            padding: 14px 18px;
+            margin-top: 16px;
+        }
+        .file-name { font-weight: 500; font-family: monospace; }
+        .file-meta { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+        
+        /* Column mapping */
+        .col-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 24px; }
+        .col-field label { display: block; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+        .col-field select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.85rem;
+            background: white;
+            cursor: pointer;
+        }
+        
+        /* Config */
+        .config-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+        .config-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; }
+        .cfg { display: flex; flex-direction: column; gap: 6px; }
+        .cfg label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--muted); }
+        .cfg input, .cfg select { padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 7px; font-size: 0.85rem; }
+        .cfg-hint { font-size: 0.65rem; color: var(--muted); }
+        .toggle-row { display: flex; align-items: center; gap: 10px; }
+        .toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 24px; transition: 0.3s; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s; }
+        input:checked + .slider { background: var(--accent); }
+        input:checked + .slider:before { transform: translateX(20px); }
+        
+        /* Preview */
+        .preview-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 20px; }
+        .preview-label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; padding: 10px 14px; background: var(--bg); border-bottom: 1px solid var(--border); color: var(--muted); }
+        table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+        th { text-align: left; padding: 10px 12px; background: var(--bg); font-weight: 600; border-bottom: 1px solid var(--border); }
+        td { padding: 8px 12px; border-bottom: 1px solid var(--border); font-family: monospace; }
+        
+        /* Stats */
+        .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+        .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; text-align: center; }
+        .stat-value { font-size: 1.75rem; font-weight: 600; font-family: monospace; }
+        .stat-label { font-size: 0.65rem; color: var(--muted); margin-top: 4px; text-transform: uppercase; }
+        .stat.ok .stat-value { color: var(--ok); }
+        .stat.warn .stat-value { color: var(--warn); }
+        .stat.err .stat-value { color: var(--err); }
+        
+        /* Progress */
+        .progress-bar { background: var(--border); border-radius: 10px; height: 8px; overflow: hidden; margin: 16px 0; }
+        .progress-fill { background: var(--accent); height: 100%; border-radius: 10px; transition: width 0.3s ease; width: 0%; }
+        .progress-info { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-bottom: 8px; }
+        
+        /* Partitions panel */
+        .partitions-panel { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin: 20px 0; }
+        .partitions-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; background: var(--bg); border-bottom: 1px solid var(--border); }
+        .partitions-header-title { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--muted); }
+        .partitions-list { display: flex; flex-direction: column; }
+        .part-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--border); }
+        .part-row:last-child { border-bottom: none; }
+        .part-badge { width: 60px; text-align: center; font-size: 0.65rem; font-weight: 600; padding: 3px 0; border-radius: 5px; }
+        .part-badge.pending { background: #F0F0EC; color: var(--muted); }
+        .part-badge.running { background: #FFF8E0; color: var(--warn); }
+        .part-badge.done { background: #E8F5EE; color: var(--ok); }
+        .part-info { flex: 1; }
+        .part-name { font-size: 0.8rem; font-weight: 500; }
+        .part-meta { font-size: 0.65rem; color: var(--muted); margin-top: 2px; }
+        .part-mini-bar { height: 3px; background: var(--border); border-radius: 99px; margin-top: 5px; overflow: hidden; }
+        .part-mini-fill { height: 100%; background: var(--accent-2, #D4A853); border-radius: 99px; width: 0%; }
+        .part-mini-fill.done { background: var(--ok); }
+        
+        /* Log */
+        .log-box { background: #1A1A18; color: #E0E0D8; border-radius: 8px; padding: 16px; font-family: monospace; font-size: 0.7rem; max-height: 250px; overflow-y: auto; margin: 20px 0; }
+        .log-line { padding: 4px 0; border-bottom: 1px solid #333; }
+        .log-line.ok { color: #4CAF50; }
+        .log-line.err { color: #F44336; }
+        
+        /* Buttons */
+        .btn-group { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 22px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            transition: opacity 0.2s;
+        }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-primary:hover { opacity: 0.85; }
+        .btn-secondary { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+        .btn-secondary:hover { border-color: var(--text); }
+        .btn-danger { background: transparent; border: 1.5px solid var(--err); color: var(--err); }
+        .btn-danger:hover { background: var(--err); color: white; }
+        .btn-sm { padding: 6px 14px; font-size: 0.75rem; }
+        
+        .done-banner { background: #E8F5EE; border: 1px solid #A8D5B8; border-radius: 8px; padding: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 20px; }
+        .done-text strong { color: var(--ok); }
+        
+        .alert { padding: 12px 16px; border-radius: 8px; margin-top: 16px; }
+        .alert-error { background: #FDF2F2; border: 1px solid #F5C5C5; color: var(--err); }
+        .alert-info { background: #E8F0FE; border: 1px solid #B8D4F0; color: #1A5BBF; }
+        
+        .hidden { display: none !important; }
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+<div class="container">
+    
+    <div class="card">
+        <h1>
+            <span>🔍</span>
+            DNI Scraper - dniperu.com
+            <span class="badge">Nuevo sitio</span>
+        </h1>
+        <div class="subtitle">
+            Busca DNIs a partir de nombres usando dniperu.com
+        </div>
+        
+        <div class="steps">
+            <div class="step active" id="step1">
+                <div class="step-num">1</div>
+                <span>Subir archivo</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="step" id="step2">
+                <div class="step-num">2</div>
+                <span>Configurar</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="step" id="step3">
+                <div class="step-num">3</div>
+                <span>Procesar</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Step 1: Upload -->
+    <div class="card" id="section-upload">
+        <div class="upload-zone" id="drop-zone">
+            <input type="file" id="file-input" accept=".xlsx,.xls,.parquet" style="display:none">
+            <div class="upload-icon">📁</div>
+            <div class="upload-label">Arrastra tu archivo aquí o haz clic</div>
+            <div class="upload-hint">Archivos .xlsx, .xls o .parquet</div>
+            <div class="upload-hint" style="margin-top:8px">
+                <span class="badge">.xlsx</span>
+                <span class="badge">.xls</span>
+                <span class="badge">.parquet</span>
+            </div>
+        </div>
+        
+        <div id="file-info-wrap" class="hidden">
+            <div class="file-info">
+                <div>
+                    <div class="file-name" id="fn-name">—</div>
+                    <div class="file-meta" id="fn-rows">—</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="resetUpload()">Cambiar</button>
+            </div>
+        </div>
+        
+        <div id="upload-error" class="alert alert-error hidden"></div>
+    </div>
+    
+    <!-- Step 2: Column mapping + Config -->
+    <div class="card hidden" id="section-mapping">
+        <h3 style="margin-bottom: 20px; font-size: 0.9rem;">📋 Mapeo de columnas</h3>
+        
+        <div class="col-grid">
+            <div class="col-field">
+                <label>Nombres</label>
+                <select id="sel-nombres"></select>
+            </div>
+            <div class="col-field">
+                <label>Apellido Paterno</label>
+                <select id="sel-ap-pat"></select>
+            </div>
+            <div class="col-field">
+                <label>Apellido Materno</label>
+                <select id="sel-ap-mat"></select>
+            </div>
+        </div>
+        
+        <!-- Configuración -->
+        <div class="config-section">
+            <div class="config-grid">
+                <div class="cfg">
+                    <label>Drivers en paralelo</label>
+                    <input type="number" id="max-workers" value="2" min="1" max="4" step="1">
+                    <span class="cfg-hint">1–4 · cada driver procesa consultas simultáneas</span>
+                </div>
+                
+                <div class="cfg">
+                    <label>Dividir en particiones</label>
+                    <div class="toggle-row">
+                        <label class="toggle">
+                            <input type="checkbox" id="use-partitions" onchange="togglePartitions()">
+                            <span class="slider"></span>
+                        </label>
+                        <span style="font-size:0.8rem" id="toggle-label">Desactivado</span>
+                    </div>
+                    <span class="cfg-hint">Recomendado para archivos > 5,000 registros</span>
+                </div>
+                
+                <div class="cfg" id="cfg-part-size" style="opacity:0.4; pointer-events:none">
+                    <label>Registros por partición</label>
+                    <input type="number" id="partition-size" value="1000" min="100" max="50000" step="100">
+                    <span class="cfg-hint">Cada partición descargable apenas termina</span>
+                </div>
+            </div>
+            
+            <div class="alert alert-info" style="margin-top: 14px; font-size: 0.75rem;">
+                💡 Con particiones activadas cada parte se puede descargar inmediatamente sin esperar a que termine el proceso completo.
+            </div>
+        </div>
+        
+        <div id="preview-section" class="hidden">
+            <div class="preview-wrap">
+                <div class="preview-label">Vista previa (primeras 3 filas)</div>
+                <table id="preview-table"></table>
+            </div>
+        </div>
+        
+        <div class="btn-group">
+            <button class="btn btn-primary" id="btn-start" onclick="startProcessing()">
+                ▶ Iniciar proceso
+            </button>
+            <button class="btn btn-secondary" onclick="resetUpload()">Cambiar archivo</button>
+        </div>
+        
+        <div id="mapping-error" class="alert alert-error hidden"></div>
+    </div>
+    
+    <!-- Step 3: Progress -->
+    <div class="card hidden" id="section-progress">
+        <h3 style="margin-bottom: 20px; font-size: 0.9rem;">⚙️ Procesando consultas</h3>
+        
+        <div class="stats-row">
+            <div class="stat">
+                <div class="stat-value" id="stat-procesados">0</div>
+                <div class="stat-label">Consultados</div>
+            </div>
+            <div class="stat ok">
+                <div class="stat-value" id="stat-ok">0</div>
+                <div class="stat-label">Con DNI</div>
+            </div>
+            <div class="stat warn">
+                <div class="stat-value" id="stat-sin">0</div>
+                <div class="stat-label">Sin resultado</div>
+            </div>
+            <div class="stat err">
+                <div class="stat-value" id="stat-err">0</div>
+                <div class="stat-label">Errores</div>
+            </div>
+        </div>
+        
+        <div class="progress-info">
+            <span id="pct-text">0%</span>
+            <span id="eta-text">Calculando...</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-info">
+            <span id="vel-text"></span>
+            <span id="abs-text"></span>
+        </div>
+        
+        <!-- Partitions panel -->
+        <div id="partitions-panel" class="partitions-panel hidden">
+            <div class="partitions-header">
+                <span class="partitions-header-title">📦 Particiones</span>
+                <span id="parts-summary" style="font-size:0.7rem; color:var(--muted)"></span>
+            </div>
+            <div id="partitions-list" class="partitions-list"></div>
+        </div>
+        
+        <!-- Log -->
+        <div class="log-box" id="log-entries"></div>
+        
+        <div class="btn-group">
+            <button class="btn btn-danger" id="btn-cancel" onclick="cancelJob()">⏹ Detener proceso</button>
+        </div>
+        
+        <div class="done-banner hidden" id="done-banner">
+            <div class="done-text">
+                <strong>✅ Proceso completado</strong>
+                <span id="done-meta">—</span>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap">
+                <button class="btn btn-primary" onclick="downloadFull()">📥 Descargar resultado completo</button>
+                <button class="btn btn-secondary" onclick="resetAll()">🔄 Nuevo proceso</button>
+            </div>
+        </div>
+    </div>
+    
+</div>
+
+<script>
+    let currentJobId = null;
+    let pollInterval = null;
+    let knownLogs = 0;
+    let lastPartitions = [];
+    let chunksRefreshInterval = null;
+    
+    function togglePartitions() {
+        const on = document.getElementById('use-partitions').checked;
+        const box = document.getElementById('cfg-part-size');
+        box.style.opacity = on ? '1' : '0.4';
+        box.style.pointerEvents = on ? 'auto' : 'none';
+        document.getElementById('toggle-label').textContent = on ? 'Activado' : 'Desactivado';
+    }
+    
+    // Drag & drop
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+    
+    // Upload
+    async function handleFile(file) {
+        clearError('upload-error');
+        const fd = new FormData();
+        fd.append('file', file);
+        
+        try {
+            const res = await fetch('/upload', { method: 'POST', body: fd });
+            const data = await res.json();
+            if (!res.ok) { showError('upload-error', data.error); return; }
+            
+            currentJobId = data.job_id;
+            let info = `${data.rows.toLocaleString()} filas · ${data.columns.length} columnas`;
+            if (data.file_info) info += ` · ${data.file_info.format.toUpperCase()} · ${data.file_info.size_mb} MB`;
+            document.getElementById('fn-name').textContent = data.filename;
+            document.getElementById('fn-rows').textContent = info;
+            document.getElementById('drop-zone').classList.add('hidden');
+            document.getElementById('file-info-wrap').classList.remove('hidden');
+            
+            populateSelects(data.columns, data.preview);
+            
+            if (data.rows > 5000) {
+                document.getElementById('use-partitions').checked = true;
+                togglePartitions();
+                document.getElementById('partition-size').value = data.rows > 20000 ? 2000 : 1000;
+            }
+            
+            setStep(2);
+            document.getElementById('section-mapping').classList.remove('hidden');
+        } catch(e) {
+            showError('upload-error', 'Error: ' + e.message);
+        }
+    }
+    
+    function populateSelects(columns, preview) {
+        ['sel-nombres', 'sel-ap-pat', 'sel-ap-mat'].forEach(id => {
+            const sel = document.getElementById(id);
+            sel.innerHTML = columns.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        });
+        
+        const hints = {
+            'sel-nombres': ['NOMBRES', 'NOMBRE', 'NAME', 'NOM'],
+            'sel-ap-pat': ['APELLIDO_PATERNO', 'PATERNO', 'AP_PAT', 'APATERNO'],
+            'sel-ap-mat': ['APELLIDO_MATERNO', 'MATERNO', 'AP_MAT', 'AMATERNO']
+        };
+        
+        for (const [id, hs] of Object.entries(hints)) {
+            const sel = document.getElementById(id);
+            const match = columns.find(c => hs.some(h => c.toUpperCase().includes(h)));
+            if (match) sel.value = match;
+        }
+        
+        if (preview && preview.length) {
+            const table = document.getElementById('preview-table');
+            let html = '<thead><tr>' + columns.map(c => `<th>${escapeHtml(c)}</th>`).join('') + '</tr></thead><tbody>';
+            preview.forEach(row => {
+                html += '<tr>' + columns.map(c => `<td>${escapeHtml(String(row[c] || ''))}</td>`).join('') + '</tr>';
+            });
+            html += '</tbody>';
+            table.innerHTML = html;
+            document.getElementById('preview-section').classList.remove('hidden');
+        }
+    }
+    
+    // Start processing
+    async function startProcessing() {
+        clearError('mapping-error');
+        const colNombres = document.getElementById('sel-nombres').value;
+        const colApPat = document.getElementById('sel-ap-pat').value;
+        const colApMat = document.getElementById('sel-ap-mat').value;
+        
+        if (!colNombres || !colApPat || !colApMat) {
+            showError('mapping-error', 'Selecciona los tres campos');
+            return;
+        }
+        
+        const usePartitions = document.getElementById('use-partitions').checked;
+        const partitionSize = parseInt(document.getElementById('partition-size').value) || 1000;
+        const maxWorkers = parseInt(document.getElementById('max-workers').value) || 2;
+        
+        const btn = document.getElementById('btn-start');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Iniciando...';
+        
+        const res = await fetch('/process', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                job_id: currentJobId,
+                col_nombres: colNombres,
+                col_ap_pat: colApPat,
+                col_ap_mat: colApMat,
+                max_workers: maxWorkers,
+                use_partitions: usePartitions,
+                partition_size: partitionSize
+            })
+        });
+        
+        const data = await res.json();
+        if (!res.ok) {
+            showError('mapping-error', data.error);
+            btn.disabled = false;
+            btn.innerHTML = 'Iniciar proceso';
+            return;
+        }
+        
+        setStep(3);
+        document.getElementById('section-progress').classList.remove('hidden');
+        document.getElementById('section-mapping').classList.add('hidden');
+        document.getElementById('section-upload').classList.add('hidden');
+        knownLogs = 0;
+        lastPartitions = [];
+        startPolling();
+        if (chunksRefreshInterval) clearInterval(chunksRefreshInterval);
+        chunksRefreshInterval = setInterval(refreshChunks, 5000);
+    }
+    
+    // Polling
+    function startPolling() {
+        if (pollInterval) clearInterval(pollInterval);
+        pollInterval = setInterval(poll, 1500);
+        poll();
+    }
+    
+    async function poll() {
+        if (!currentJobId) return;
+        try {
+            const res = await fetch(`/status/${currentJobId}`);
+            const data = await res.json();
+            if (res.ok) {
+                updateUI(data);
+                if (['done', 'error', 'cancelled'].includes(data.status)) {
+                    clearInterval(pollInterval);
+                    pollInterval = null;
+                    if (chunksRefreshInterval) {
+                        clearInterval(chunksRefreshInterval);
+                        chunksRefreshInterval = null;
+                    }
+                    refreshChunks();
+                }
+            }
+        } catch(e) { console.error('Poll:', e); }
+    }
+    
+    function updateUI(d) {
+        const total = Math.max(d.total || 1, 1);
+        const proc = d.procesados || 0;
+        const pct = Math.min(100, Math.round(proc / total * 100));
+        
+        document.getElementById('stat-procesados').textContent = proc.toLocaleString();
+        document.getElementById('stat-ok').textContent = (d.ok_count || 0).toLocaleString();
+        document.getElementById('stat-sin').textContent = (d.sin_count || 0).toLocaleString();
+        document.getElementById('stat-err').textContent = (d.err_count || 0).toLocaleString();
+        document.getElementById('pct-text').textContent = pct + '%';
+        document.getElementById('abs-text').textContent = `${proc.toLocaleString()} / ${total.toLocaleString()}`;
+        document.getElementById('eta-text').textContent = d.eta !== '—' ? `⏱ Restante: ${d.eta}` : 'Calculando...';
+        document.getElementById('vel-text').textContent = d.velocidad !== '—' ? d.velocidad : '';
+        
+        const fill = document.getElementById('progress-fill');
+        fill.style.width = pct + '%';
+        if (d.status === 'done') fill.classList.add('done');
+        
+        const logEl = document.getElementById('log-entries');
+        if (d.log && d.log.length > knownLogs) {
+            d.log.slice(knownLogs).forEach(line => {
+                const div = document.createElement('div');
+                div.className = 'log-line';
+                if (line.includes('OK')) div.classList.add('ok');
+                if (line.includes('ERR')) div.classList.add('err');
+                div.textContent = line;
+                logEl.appendChild(div);
+            });
+            knownLogs = d.log.length;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+        
+        if (d.partitions && d.partitions.length > 0) {
+            updatePartitionsPanel(d.partitions);
+        }
+        
+        if (d.status === 'done') {
+            document.getElementById('btn-cancel').classList.add('hidden');
+            document.getElementById('done-banner').classList.remove('hidden');
+            document.getElementById('done-meta').textContent = `${d.ok_count} con DNI · ${d.sin_count} sin resultado · tiempo: ${d.elapsed_total}`;
+            fill.style.width = '100%';
+            document.getElementById('pct-text').textContent = '100%';
+        }
+    }
+    
+    function updatePartitionsPanel(parts) {
+        const panel = document.getElementById('partitions-panel');
+        const list = document.getElementById('partitions-list');
+        panel.classList.remove('hidden');
+        
+        const done = parts.filter(p => p.status === 'done').length;
+        document.getElementById('parts-summary').textContent = `${done} / ${parts.length} completadas`;
+        
+        parts.forEach((p, i) => {
+            const prev = lastPartitions[i];
+            const changed = !prev || prev.status !== p.status || (prev.status === 'running' && p.ok_count !== prev.ok_count);
+            if (!changed) return;
+            
+            let row = document.getElementById(`part-row-${p.num}`);
+            if (!row) {
+                row = document.createElement('div');
+                row.id = `part-row-${p.num}`;
+                row.className = 'part-row';
+                list.appendChild(row);
+            }
+            
+            const pct = p.total_claves > 0 ? Math.round((p.ok_count + p.sin_count + p.err_count) / p.total_claves * 100) : (p.status === 'done' ? 100 : 0);
+            const metaParts = [`${(p.rows || 0).toLocaleString()} filas`];
+            if (p.status === 'done') {
+                metaParts.push(`✓${p.ok_count || 0}`, `—${p.sin_count || 0}`, `✗${p.err_count || 0}`);
+            } else if (p.status === 'running') {
+                metaParts.push('procesando...');
+            }
+            
+            const badgeClass = p.status === 'pending' ? 'pending' : p.status === 'running' ? 'running' : p.status === 'done' ? 'done' : 'error';
+            const badgeLabel = p.status === 'pending' ? 'espera' : p.status === 'running' ? '▶ activa' : p.status === 'done' ? '✓ lista' : 'error';
+            
+            row.innerHTML = `
+                <div class="part-badge ${badgeClass}">${badgeLabel}</div>
+                <div class="part-info">
+                    <div class="part-name">Partición ${p.num} / ${p.total}</div>
+                    <div class="part-meta">${metaParts.join(' · ')}</div>
+                    <div class="part-mini-bar">
+                        <div class="part-mini-fill ${p.status === 'done' ? 'done' : ''}" style="width:${pct}%"></div>
+                    </div>
+                </div>
+                <div class="part-actions">
+                    ${p.status === 'done' 
+                        ? `<button class="btn btn-secondary btn-sm" onclick="downloadPartition(${p.num})">⬇ Descargar</button>`
+                        : `<button class="btn btn-secondary btn-sm" disabled>${p.status === 'pending' ? 'Pendiente' : 'Procesando...'}</button>`
+                    }
+                </div>
+            `;
+        });
+        lastPartitions = parts.map(p => ({...p}));
+    }
+    
+    async function refreshChunks() {
+        if (!currentJobId) return;
+        try {
+            const res = await fetch(`/status/${currentJobId}`);
+            const data = await res.json();
+            if (data.partitions && data.partitions.length > 0) {
+                updatePartitionsPanel(data.partitions);
+            }
+        } catch(e) { console.error('Refresh chunks:', e); }
+    }
+    
+    async function cancelJob() {
+        if (!currentJobId) return;
+        await fetch(`/cancel/${currentJobId}`, { method: 'POST' });
+        document.getElementById('btn-cancel').disabled = true;
+        document.getElementById('btn-cancel').textContent = 'Deteniendo...';
+    }
+    
+    function downloadFull() {
+        if (currentJobId) window.location.href = `/download/${currentJobId}`;
+    }
+    
+    function downloadPartition(partNum) {
+        if (currentJobId) window.location.href = `/download_partition/${currentJobId}/${partNum}`;
+    }
+    
+    function resetUpload() {
+        currentJobId = null;
+        document.getElementById('drop-zone').classList.remove('hidden');
+        document.getElementById('file-info-wrap').classList.add('hidden');
+        document.getElementById('section-mapping').classList.add('hidden');
+        fileInput.value = '';
+        clearError('upload-error');
+        setStep(1);
+    }
+    
+    function resetAll() {
+        if (pollInterval) clearInterval(pollInterval);
+        if (chunksRefreshInterval) clearInterval(chunksRefreshInterval);
+        currentJobId = null;
+        knownLogs = 0;
+        lastPartitions = [];
+        document.getElementById('section-progress').classList.add('hidden');
+        document.getElementById('section-upload').classList.remove('hidden');
+        document.getElementById('section-mapping').classList.add('hidden');
+        document.getElementById('drop-zone').classList.remove('hidden');
+        document.getElementById('file-info-wrap').classList.add('hidden');
+        document.getElementById('done-banner').classList.add('hidden');
+        document.getElementById('partitions-panel').classList.add('hidden');
+        document.getElementById('partitions-list').innerHTML = '';
+        document.getElementById('btn-cancel').classList.remove('hidden');
+        document.getElementById('btn-cancel').disabled = false;
+        document.getElementById('btn-cancel').textContent = 'Detener proceso';
+        document.getElementById('log-entries').innerHTML = '';
+        document.getElementById('progress-fill').style.width = '0%';
+        document.getElementById('pct-text').textContent = '0%';
+        document.getElementById('abs-text').textContent = '';
+        ['stat-procesados', 'stat-ok', 'stat-sin', 'stat-err'].forEach(id => {
+            document.getElementById(id).textContent = '0';
+        });
+        fileInput.value = '';
+        clearError('upload-error');
+        setStep(1);
+        document.getElementById('use-partitions').checked = false;
+        togglePartitions();
+    }
+    
+    function setStep(n) {
+        [1,2,3].forEach(i => {
+            const el = document.getElementById(`step${i}`);
+            if (el) {
+                el.className = 'step';
+                if (i < n) el.classList.add('done');
+                if (i === n) el.classList.add('active');
+            }
+        });
+    }
+    
+    function showError(id, msg) {
+        const el = document.getElementById(id);
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        setTimeout(() => el.classList.add('hidden'), 8000);
+    }
+    
+    function clearError(id) {
+        const el = document.getElementById(id);
+        el.textContent = '';
+        el.classList.add('hidden');
+    }
+    
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str).replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+</script>
+</body>
+</html>

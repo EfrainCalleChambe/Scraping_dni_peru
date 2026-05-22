@@ -1,0 +1,54 @@
+# Entornos virtuales
+venv/
+.venv/
+env/
+ENV/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Variables locales
+.env
+.env.*
+
+# Logs
+*.log
+scraper_debug.log
+
+# Archivos generados por la app
+uploads/
+outputs/
+partitions/
+chunks/
+Restultados/
+{templates,uploads,outputs}/
+
+# Datos locales de prueba o resultados pesados
+*.xlsx
+*.xls
+*.parquet
+*.dta
+*.csv
+
+# Mantener plantillas si alguna se agrega dentro de carpetas ignoradas por accidente
+!templates/
+!templates/*.html
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

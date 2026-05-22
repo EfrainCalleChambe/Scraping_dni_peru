@@ -1,0 +1,8 @@
+flask
+pandas
+openpyxl
+pyarrow
+pyreadstat
+selenium
+webdriver-manager
+pandas-stubs
